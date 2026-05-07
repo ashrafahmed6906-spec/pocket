@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>City Pocket Wallet</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --city-red: #C8102E; /* City Bank Official Red */
+            --city-dark: #2D2D2D;
+            --bg-gray: #F4F4F4;
+            --white: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-gray);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-shell {
+            width: 100%;
+            max-width: 480px;
+            background: var(--bg-gray);
+            min-height: 100vh;
+            position: relative;
+        }
+
+        /* Loading Screen */
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--white); display: none;
+            flex-direction: column; justify-content: center; align-items: center; z-index: 9999;
+        }
+        .spinner {
+            width: 40px; height: 40px; border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--city-red); border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Header Area */
+        .header {
+            background: var(--city-red);
+            color: var(--white);
+            padding: 40px 20px 60px 20px;
+            text-align: center;
+            border-bottom-left-radius: 30px;
+            border-bottom-right-radius: 30px;
+            box-shadow: 0 4px 10px rgba(200, 16, 46, 0.3);
+        }
+        .header h2 { margin: 0; font-weight: 400; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; }
+        .header h1 { margin: 5px 0; font-size: 32px; font-weight: 700; }
+
+        /* Content Area */
+        .container { padding: 0 20px; margin-top: -30px; }
+
+        .card {
+            background: var(--white);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+
+        .input-group label { display: block; font-size: 12px; color: #666; margin-bottom: 5px; }
+        input {
+            width: 100%; padding: 12px; margin-bottom: 15px;
+            border: 1px solid #ddd; border-radius: 8px;
+            font-size: 16px; box-sizing: border-box; outline: none;
+        }
+        input:focus { border-color: var(--city-red); }
+
+        /* Buttons */
+        .btn-container { display: flex; gap: 10px; }
+        button {
+            flex: 1; padding: 14px; border: none; border-radius: 10px;
+            font-weight: 600; cursor: pointer; display: flex;
+            align-items: center; justify-content: center; gap: 8px;
+            transition: 0.2s; font-size: 14px;
+        }
+        .btn-in { background: var(--city-red); color: white; }
+        .btn-out { background: var(--city-dark); color: white; }
+        .btn-history {
+            width: 100%; background: var(--white); color: var(--city-red);
+            border: 1px solid var(--city-red); margin-top: 10px;
+        }
+        button:active { transform: scale(0.97); }
+
+        /* History View */
+        #history-view { display: none; padding: 20px; }
+        .nav-bar { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; color: var(--city-red); font-weight: bold; }
+        
+        .date-accordion {
+            background: var(--white); border-radius: 10px; margin-bottom: 10px;
+            overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .date-header {
+            padding: 15px; background: #fff; border-bottom: 1px solid #eee;
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; font-weight: 600;
+        }
+        .item-list { display: none; background: #fafafa; }
+        .transaction {
+            padding: 15px; border-bottom: 1px solid #eee;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .tx-info span { display: block; }
+        .tx-title { font-weight: 600; font-size: 15px; }
+        .tx-person { font-size: 12px; color: #777; }
+        .tx-amount { font-weight: 700; }
+        .text-red { color: var(--city-red); }
+        .text-green { color: #27ae60; }
+
+        .footer-logo { text-align: center; margin-top: 30px; opacity: 0.5; font-weight: bold; color: var(--city-red); }
+    </style>
+</head>
+<body>
+
+<div id="loader">
+    <div class="spinner"></div>
+    <p style="margin-top:15px; color:var(--city-red); font-weight:bold;">অপেক্ষা করুন...</p>
+</div>
+
+<div class="app-shell">
+    <!-- Home Screen -->
+    <div id="home-view">
+        <div class="header">
+            <h2>Current Balance</h2>
+            <h1 id="main-balance">৳ 0.00</h1>
+        </div>
+
+        <div class="container">
+            <div class="card">
+                <label>টাকার পরিমাণ</label>
+                <input type="number" id="amount" placeholder="0.00">
+                
+                <label>বিবরণ</label>
+                <input type="text" id="reason" placeholder="কি কাজে?">
+                
+                <label>ব্যক্তি/উৎস (ঐচ্ছিক)</label>
+                <input type="text" id="person" placeholder="কার থেকে/কাকে?">
+                
+                <label>তারিখ</label>
+                <input type="date" id="tx-date">
+
+                <div class="btn-container">
+                    <button class="btn-in" onclick="handleTransaction('plus')">
+                        <i class="fas fa-wallet"></i> টাকা নিলাম
+                    </button>
+                    <button class="btn-out" onclick="handleTransaction('minus')">
+                        <i class="fas fa-paper-plane"></i> টাকা দিলাম
+                    </button>
+                </div>
+            </div>
+
+            <button class="btn-history" onclick="toggleView('history')">
+                <i class="fas fa-list-ul"></i> লেনদেনের ইতিহাস দেখুন
+            </button>
+            
+            <div class="footer-logo">AYAAN TRADERS @2026</div>
+        </div>
+    </div>
+
+    <!-- History Screen -->
+    <div id="history-view">
+        <div class="nav-bar" onclick="toggleView('home')">
+            <i class="fas fa-chevron-left"></i> ফিরে যান
+        </div>
+        <h3 style="margin-bottom: 20px;">হিস্ট্রি ফাইল</h3>
+        <div id="history-container"></div>
+        
+        <button onclick="clearAllData()" style="background:none; color:gray; font-size:12px; border:none; width:100%; margin-top:40px;">সমস্ত ডেটা মুছুন</button>
+    </div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('city_wallet_db')) || [];
+    document.getElementById('tx-date').valueAsDate = new Date();
+
+    function showLoader(fn) {
+        document.getElementById('loader').style.display = 'flex';
+        setTimeout(() => {
+            document.getElementById('loader').style.display = 'none';
+            if(fn) fn();
+        }, 700);
+    }
+
+    function toggleView(view) {
+        showLoader(() => {
+            if(view === 'history') {
+                document.getElementById('home-view').style.display = 'none';
+                document.getElementById('history-view').style.display = 'block';
+                renderHistory();
+            } else {
+                document.getElementById('home-view').style.display = 'block';
+                document.getElementById('history-view').style.display = 'none';
+                updateBalance();
+            }
+        });
+    }
+
+    function handleTransaction(type) {
+        const amt = document.getElementById('amount').value;
+        const res = document.getElementById('reason').value;
+        const per = document.getElementById('person').value || 'অন্যান্য';
+        const date = document.getElementById('tx-date').value;
+
+        if(!amt || !res) {
+            alert('পরিমাণ এবং বিবরণ দিন');
+            return;
+        }
+
+        showLoader(() => {
+            const data = {
+                id: Date.now(),
+                amount: type === 'plus' ? parseFloat(amt) : -parseFloat(amt),
+                reason: res,
+                person: per,
+                date: date,
+                type: type
+            };
+            db.push(data);
+            localStorage.setItem('city_wallet_db', JSON.stringify(db));
+            
+            // Reset fields
+            document.getElementById('amount').value = '';
+            document.getElementById('reason').value = '';
+            document.getElementById('person').value = '';
+            updateBalance();
+        });
+    }
+
+    function updateBalance() {
+        const total = db.reduce((sum, item) => sum + item.amount, 0);
+        document.getElementById('main-balance').innerText = `৳ ${total.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+    }
+
+    function renderHistory() {
+        const container = document.getElementById('history-container');
+        container.innerHTML = '';
+
+        if(db.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#999;">কোনো লেনদেন পাওয়া যায়নি।</p>';
+            return;
+        }
+
+        // Group by Date
+        const groups = db.reduce((acc, item) => {
+            if(!acc[item.date]) acc[item.date] = [];
+            acc[item.date].push(item);
+            return acc;
+        }, {});
+
+        const sortedDates = Object.keys(groups).sort().reverse();
+
+        sortedDates.forEach(date => {
+            const groupDiv = document.createElement('div');
+            groupDiv.className = 'date-accordion';
+            groupDiv.innerHTML = `
+                <div class="date-header" onclick="toggleAccordion('${date}')">
+                    <span><i class="far fa-calendar-check" style="color:var(--city-red)"></i> ${date}</span>
+                    <i class="fas fa-chevron-down" style="font-size:12px; color:#ccc;"></i>
+                </div>
+                <div id="box-${date}" class="item-list">
+                    ${groups[date].map(t => `
+                        <div class="transaction">
+                            <div class="tx-info">
+                                <span class="tx-title">${t.reason}</span>
+                                <span class="tx-person">উৎস/প্রাপক: ${t.person}</span>
+                            </div>
+                            <div class="tx-amount ${t.type === 'plus' ? 'text-green' : 'text-red'}">
+                                ${t.type === 'plus' ? '+' : ''}${t.amount.toFixed(2)} ৳
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            container.appendChild(groupDiv);
+        });
+    }
+
+    function toggleAccordion(date) {
+        const el = document.getElementById(`box-${date}`);
+        el.style.display = el.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function clearAllData() {
+        if(confirm('আপনি কি নিশ্চিত যে সব ইতিহাস মুছে ফেলবেন?')) {
+            db = [];
+            localStorage.removeItem('city_wallet_db');
+            renderHistory();
+            updateBalance();
+        }
+    }
+
+    // Init
+    window.onload = () => {
+        updateBalance();
+    };
+
+</script>
+
+</body>
+</html>
